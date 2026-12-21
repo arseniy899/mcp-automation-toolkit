@@ -7,6 +7,8 @@ Three small, tested [Model Context Protocol](https://modelcontextprotocol.io) se
 | [`android-adb`](packages/android-adb) | Inspect and control Android devices and emulators over `adb` | `list_devices`, `get_device_info`, `list_packages`, `install_apk`, `launch_app`, `force_stop_app`, `clear_app_data`, `grant_permission`, `get_logcat`, `clear_logcat`, `take_screenshot`, `tap`, `type_text`, `press_key` |
 | [`sheets-crm`](packages/sheets-crm) | Use a Google Sheet (or CSV) as a simple CRM. Read and append only, no delete, no bulk edit | `search_contacts`, `count_contacts`, `add_contact` |
 | [`support-desk`](packages/support-desk) | First-line customer support: FAQ search, case status, document requests, human handoff | `search_faq`, `get_case_status`, `request_document`, `handoff_to_human` |
+| [`ticket-triage`](packages/ticket-triage) | Helpdesk triage: classify, explainable effort score, priority, internal notes, Slack escalation. Never messages the customer | `list_tickets`, `get_ticket`, `analyze_ticket`, `set_priority`, `add_tags`, `add_internal_note`, `escalate` |
+| [`email-outbox`](packages/email-outbox) | Email with a human gate: the assistant drafts, a person gives a one-time code, then it sends. Allowlist, rate limit, dry run by default | `create_draft`, `list_drafts`, `get_draft`, `send_draft`, `reject_draft` |
 
 ## Quick start
 

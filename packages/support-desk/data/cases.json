@@ -1,0 +1,4 @@
+[
+  { "id": "C-1001", "customerEmail": "kim@example.com", "title": "Property valuation report", "status": "in_review", "updatedAt": "2026-12-18T10:00:00Z", "note": "Reviewer assigned" },
+  { "id": "C-1002", "customerEmail": "lee@example.com", "title": "Annual compliance report", "status": "waiting_for_customer", "updatedAt": "2026-12-19T15:30:00Z", "note": "Please upload the signed form" }
+]

@@ -17,12 +17,8 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
       - name: Install
-        run: npm install --no-audit --no-fund
-      # Skipped until the first workspace package is merged: npm exits with
-      # "No workspaces found" when packages/* is empty.
+        run: npm ci --no-audit --no-fund
       - name: Build
-        if: ${{ hashFiles('packages/*/package.json') != '' }}
         run: npm run build
       - name: Test
-        if: ${{ hashFiles('packages/*/package.json') != '' }}
         run: npm test

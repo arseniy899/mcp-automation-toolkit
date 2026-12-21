@@ -1,0 +1,6 @@
+[
+  { "id": "f1", "question": "How do I reset my password?", "answer": "Use the 'Forgot password' link on the login page. The reset email arrives within 5 minutes; check spam.", "tags": ["account", "login"] },
+  { "id": "f2", "question": "How long does a report take?", "answer": "Standard reports are ready in 3 to 5 business days. Rush reports take 1 business day for an extra fee.", "tags": ["report", "timing", "delivery"] },
+  { "id": "f3", "question": "Can I get a copy of my invoice?", "answer": "Yes. Ask for an invoice copy and we will email it to the address on your case.", "tags": ["invoice", "billing", "document"] },
+  { "id": "f4", "question": "How do I change the email on my case?", "answer": "For security, changes need a human agent. Ask for a handoff.", "tags": ["email", "account", "change"] }
+]

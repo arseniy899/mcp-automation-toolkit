@@ -1,0 +1,12 @@
+{
+  "name": "mcp-automation-toolkit",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Small, tested MCP servers for AI-assisted business automation.",
+  "workspaces": ["packages/*"],
+  "scripts": {
+    "build": "npm run build --workspaces --if-present",
+    "test": "npm test --workspaces --if-present"
+  },
+  "license": "MIT"
+}

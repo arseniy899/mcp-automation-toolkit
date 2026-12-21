@@ -1,0 +1,15 @@
+[
+  { "id": "T-2001", "subject": "Card terminal shows error on startup", "requester": "cafe.nord@example.com", "channel": "email", "status": "open", "priority": "normal",
+    "createdAt": "2026-12-18T09:00:00Z", "tags": [], "internalNotes": [],
+    "messages": [
+      { "from": "customer", "text": "Our terminal shows an error since the update and the screen freezes.", "at": "2026-12-18T09:00:00Z" },
+      { "from": "customer", "text": "Still not working, we are losing customers. Third time I write!", "at": "2026-12-20T08:00:00Z" } ] },
+  { "id": "T-2002", "subject": "How do I export last month's invoices?", "requester": "baeckerei.sued@example.com", "channel": "chat", "status": "open", "priority": "normal",
+    "createdAt": "2026-12-21T10:30:00Z", "tags": [], "internalNotes": [],
+    "messages": [ { "from": "customer", "text": "How do I export last month's invoices as PDF?", "at": "2026-12-21T10:30:00Z" } ] },
+  { "id": "T-2003", "subject": "Charged twice for subscription", "requester": "info@kiosk-mitte.example.com", "channel": "email", "status": "pending", "priority": "normal",
+    "createdAt": "2026-12-19T14:00:00Z", "tags": [], "internalNotes": [],
+    "messages": [
+      { "from": "customer", "text": "I was charged twice this month, please refund one payment.", "at": "2026-12-19T14:00:00Z" },
+      { "from": "agent", "text": "Thanks, we are checking with billing.", "at": "2026-12-19T15:00:00Z" } ] }
+]

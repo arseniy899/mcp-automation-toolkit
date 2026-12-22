@@ -1,0 +1,190 @@
+# The whole stack: nginx (TLS) -> MCP servers + Keycloak (sign-in) -> PostgreSQL.
+# Only nginx is reachable from outside. Settings come from .env, see .env.example.
+name: mcp-toolkit
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: 10m, max-file: "3" }
+
+x-server: &server
+  image: mcp-automation-toolkit:0.2.0
+  build: &build
+    context: .
+    target: server
+    args: { PYTHON_IMAGE: "${PYTHON_IMAGE:-python:3.13-slim}" }
+  restart: unless-stopped
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  mem_limit: 384m
+  networks: [web]
+  logging: *logging
+  depends_on:
+    keycloak: { condition: service_healthy }
+
+x-oauth: &oauth
+  PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:?copy .env.example to .env first}
+  OAUTH_ISSUER: ${PUBLIC_BASE_URL}/auth/realms/mcp
+  # Signing keys are fetched inside the Docker network. The issuer stays the public URL.
+  OAUTH_JWKS_URI: http://keycloak:8080/auth/realms/mcp/protocol/openid-connect/certs
+
+services:
+  crm:
+    <<: *server
+    command: [crm, --transport, http, --host, 0.0.0.0]
+    environment:
+      <<: *oauth
+      CRM_DATA_DIR: /data
+      SEED_SAMPLE_DATA: ${SEED_SAMPLE_DATA:-0}
+      READ_ONLY: ${CRM_READ_ONLY:-0}
+      SHEETS_SPREADSHEET_ID: ${SHEETS_SPREADSHEET_ID:-}
+      SHEETS_RANGE: ${SHEETS_RANGE:-Contacts!A:F}
+      GOOGLE_SERVICE_ACCOUNT_FILE: /run/secrets/service-account.json
+    volumes:
+      - crm-data:/data
+      - ./deploy/secrets:/run/secrets:ro
+
+  desk:
+    <<: *server
+    command: [desk, --transport, http, --host, 0.0.0.0]
+    environment:
+      <<: *oauth
+      DESK_DATA_DIR: /data
+      SEED_SAMPLE_DATA: ${SEED_SAMPLE_DATA:-0}
+    volumes: ["desk-data:/data"]
+
+  triage:
+    <<: *server
+    command: [triage, --transport, http, --host, 0.0.0.0]
+    environment:
+      <<: *oauth
+      TRIAGE_DATA_DIR: /data
+      SEED_SAMPLE_DATA: ${SEED_SAMPLE_DATA:-0}
+      SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL:-}
+    volumes: ["triage-data:/data"]
+
+  outbox:
+    <<: *server
+    command: [outbox, --transport, http, --host, 0.0.0.0]
+    environment:
+      <<: *oauth
+      OUTBOX_DIR: /data
+      EMAIL_ALLOWED_DOMAINS: ${EMAIL_ALLOWED_DOMAINS:-}
+      EMAIL_FROM: ${EMAIL_FROM:-}
+      EMAIL_MAX_PER_HOUR: ${EMAIL_MAX_PER_HOUR:-10}
+      EMAIL_SEND_LIVE: ${EMAIL_SEND_LIVE:-0}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+    volumes: ["outbox-data:/data"]
+
+  # Off by default: docker compose --profile android up -d
+  android:
+    <<: *server
+    profiles: [android]
+    image: mcp-automation-toolkit-android:0.2.0
+    build:
+      <<: *build
+      target: server-android
+    command: [android, --transport, http, --host, 0.0.0.0]
+    environment:
+      <<: *oauth
+      ADB_APK_DIR: /apks
+      # The adb server on the Docker host owns the USB devices and emulators.
+      ADB_SERVER_SOCKET: ${ADB_SERVER_SOCKET:-tcp:host.docker.internal:5037}
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    volumes:
+      - ${ADB_APK_DIR:-./apks}:/apks:ro
+
+  keycloak:
+    image: ${KEYCLOAK_IMAGE:-quay.io/keycloak/keycloak:26.8.4}
+    command: [start, --import-realm]
+    restart: unless-stopped
+    environment:
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL}
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${POSTGRES_PASSWORD:?run deploy/init.sh}
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?run deploy/init.sh}
+      KC_HTTP_ENABLED: "true"
+      KC_HTTP_RELATIVE_PATH: /auth
+      KC_HOSTNAME: ${PUBLIC_BASE_URL}/auth
+      # The admin console is only on this machine. Use an SSH tunnel to reach it.
+      KC_HOSTNAME_ADMIN: http://localhost:8081/auth
+      KC_PROXY_HEADERS: xforwarded
+      KC_HEALTH_ENABLED: "true"
+    ports: ["127.0.0.1:8081:8080"]
+    volumes:
+      - ./deploy/keycloak/realm.json:/opt/keycloak/data/import/realm.json:ro
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1g
+    networks: [web, db]
+    logging: *logging
+    depends_on:
+      postgres: { condition: service_healthy }
+    healthcheck:
+      # The image has no curl, so ask the management port through bash.
+      test:
+        - CMD
+        - bash
+        - -c
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/9000 &&
+          printf 'GET /auth/health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
+          grep -q '"UP"' <&3
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 90s
+
+  postgres:
+    image: ${POSTGRES_IMAGE:-postgres:17-alpine}
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: keycloak
+      POSTGRES_USER: keycloak
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes: ["postgres-data:/var/lib/postgresql/data"]
+    security_opt: ["no-new-privileges:true"]
+    networks: [db]
+    logging: *logging
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U keycloak -d keycloak]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  nginx:
+    image: ${NGINX_IMAGE:-nginx:stable-alpine}
+    restart: unless-stopped
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    volumes:
+      - ./deploy/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./deploy/certs:/etc/nginx/certs:ro
+      - acme-webroot:/var/www/acme:ro
+    read_only: true
+    tmpfs: [/var/run, /tmp]
+    cap_drop: [ALL]
+    # DAC_READ_SEARCH: read the private key whoever owns it on the host.
+    cap_add: [NET_BIND_SERVICE, SETUID, SETGID, CHOWN, DAC_READ_SEARCH]
+    security_opt: ["no-new-privileges:true"]
+    networks: [web]
+    logging: *logging
+    depends_on:
+      keycloak: { condition: service_healthy }
+
+networks:
+  web:
+  db:
+    internal: true
+
+volumes:
+  crm-data:
+  desk-data:
+  triage-data:
+  outbox-data:
+  postgres-data:
+  acme-webroot:

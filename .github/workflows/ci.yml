@@ -5,20 +5,42 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
-  build-test:
+  test:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        node: [20, 22]
+        python: ["3.12", "3.13"]
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: astral-sh/setup-uv@v6
         with:
-          node-version: ${{ matrix.node }}
-      - name: Install
-        run: npm ci --no-audit --no-fund
-      - name: Build
-        run: npm run build
-      - name: Test
-        run: npm test
+          python-version: ${{ matrix.python }}
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run pytest
+
+  stack:
+    # Starts the real stack and signs in to every server, as an MCP client would.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: deploy/init.sh
+      - run: docker compose up -d --build --wait
+      - run: docker build --target server-android .
+      - name: Sign in and call every server
+        env:
+          SMOKE_PASSWORD: only-for-this-ci-run
+          SSL_CERT_FILE: deploy/certs/fullchain.pem
+        run: |
+          uv sync --locked
+          echo "$SMOKE_PASSWORD" | deploy/create-user.sh ci ci@example.com toolkit-admin
+          uv run deploy/smoke_test.py https://localhost ci
+      - if: failure()
+        run: docker compose logs --tail 100

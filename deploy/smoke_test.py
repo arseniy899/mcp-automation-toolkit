@@ -4,8 +4,9 @@ For every server: discover the authorization server, register a client, sign in 
 consent, list the tools and call a read-only one. Then check that a token for one server is refused
 by the others, and that tokens can be refreshed. Nothing is changed on the servers.
 
+    uv sync
     SMOKE_PASSWORD=... SSL_CERT_FILE=deploy/certs/fullchain.pem \
-        uv run deploy/smoke_test.py https://localhost <username> [server ...]
+        uv run --no-sync deploy/smoke_test.py https://localhost <username> [server ...]
 """
 
 import asyncio

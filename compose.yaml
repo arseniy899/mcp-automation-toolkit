@@ -114,6 +114,8 @@ services:
       KC_HOSTNAME_ADMIN: http://localhost:8081/auth
       KC_PROXY_HEADERS: xforwarded
       KC_HEALTH_ENABLED: "true"
+      # One node. Without this it looks for old cluster members after a crash or restore.
+      KC_CACHE: local
     ports: ["127.0.0.1:8081:8080"]
     volumes:
       - ./deploy/keycloak/realm.json:/opt/keycloak/data/import/realm.json:ro
@@ -124,7 +126,8 @@ services:
     depends_on:
       postgres: { condition: service_healthy }
     healthcheck:
-      # The image has no curl, so ask the management port through bash.
+      # The image has no curl, so ask the management port through bash. Only the status line counts:
+      # while Keycloak is still starting, the body already contains some "UP" entries.
       test:
         - CMD
         - bash
@@ -132,7 +135,7 @@ services:
         - >-
           exec 3<>/dev/tcp/127.0.0.1/9000 &&
           printf 'GET /auth/health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
-          grep -q '"UP"' <&3
+          head -n 1 <&3 | grep -q ' 200 '
       interval: 10s
       timeout: 5s
       retries: 12
@@ -176,6 +179,16 @@ services:
     depends_on:
       keycloak: { condition: service_healthy }
 
+  # Not started by "up". deploy/certificate.sh runs it to get and renew the certificate.
+  certbot:
+    image: ${CERTBOT_IMAGE:-certbot/certbot:latest}
+    profiles: [certificate]
+    volumes:
+      - letsencrypt:/etc/letsencrypt
+      - acme-webroot:/var/www/acme
+      - ./deploy/certs:/certs
+    networks: [web]
+
 networks:
   web:
   db:
@@ -188,3 +201,4 @@ volumes:
   outbox-data:
   postgres-data:
   acme-webroot:
+  letsencrypt:

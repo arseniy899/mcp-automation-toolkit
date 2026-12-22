@@ -12,3 +12,4 @@ contacts.csv
 deploy/certs/*.pem
 deploy/secrets/*
 !deploy/secrets/.gitkeep
+backups/

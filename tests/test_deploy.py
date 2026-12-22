@@ -36,3 +36,10 @@ def test_nginx_and_compose_include_each_server(slug):
     assert len(locations) == 2
     assert all(slug in line for line in locations)
     assert f"command: [{slug}, --transport, http" in (ROOT / "compose.yaml").read_text()
+
+
+def test_backup_and_restore_cover_every_server_with_stored_data():
+    stored = [slug for slug in SERVERS if slug != "android"]  # android keeps nothing
+    for script in ("backup.sh", "restore.sh"):
+        text = (ROOT / "deploy" / script).read_text()
+        assert f"for server in {' '.join(stored)}; do" in text

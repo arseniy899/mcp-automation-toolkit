@@ -92,11 +92,19 @@ The Keycloak admin console is not reachable from outside. Open a tunnel with `ss
 
 ### Before real use
 
-- **Certificate.** Replace `deploy/certs/fullchain.pem` and `privkey.pem` with real ones, then run `docker compose exec nginx nginx -s reload`. For Let's Encrypt, nginx already serves `/.well-known/acme-challenge/` from the `acme-webroot` volume, so `certbot certonly --webroot` works with that volume mounted.
-- **Address.** Choose `PUBLIC_BASE_URL` before the first start. Keycloak stores it when it creates the realm. To change it later, also update the audience in each client scope.
+- **Address.** Point the domain at the server, open ports 80 and 443, and choose `PUBLIC_BASE_URL` before the first start, because Keycloak stores it. If you tried the stack on localhost first, start clean: `docker compose down -v` deletes all its data, then delete `.env` and `deploy/certs/*.pem` and run `deploy/init.sh` again.
+- **Certificate.** Set `ACME_EMAIL` in `.env` and run `deploy/certificate.sh` for a free Let's Encrypt certificate. Try it with `--staging` first, and then add `--force-renewal` to the first real run. To use your own certificate, put `fullchain.pem` and `privkey.pem` in `deploy/certs` and run `docker compose exec nginx nginx -s reload`.
 - **Data.** Set `SEED_SAMPLE_DATA=0`.
-- **Backups.** Back up the Docker volumes. `postgres-data` has the users.
+- **Backups.** `deploy/backup.sh` saves users and all server data to one file while everything keeps running. `deploy/restore.sh <file> --yes` puts it back. Keep a copy of `.env` somewhere safe too.
 - **Assistants.** Only assistants with a redirect address on localhost, claude.ai, claude.com or chatgpt.com can register. Change this under Clients > Client registration in the admin console.
+
+Run the backup and the certificate renewal every day with `crontab -e`:
+
+```cron
+15 3 * * * cd /opt/mcp-automation-toolkit && deploy/backup.sh && deploy/certificate.sh
+```
+
+Old backups are not deleted, so clear them out or copy them elsewhere.
 
 ### Check a deployment
 
@@ -143,7 +151,15 @@ With Docker, set these in `.env`; [`.env.example`](.env.example) lists them all.
 
 **Google Sheet:** share the sheet with the service account's email address. The columns are `name, email, phone, company, notes, added_at`. In Docker, put the key at `deploy/secrets/service-account.json`, readable by user ID 10001.
 
-**Android in Docker:** start it with `docker compose --profile android up -d --build`. It uses the adb server on the Docker host, which must listen on the Docker network (`adb -a nodaemon server start`). Block port 5037 from outside, because adb itself has no password. Both adb versions must match.
+**Android in Docker:** the container uses the adb server on the Docker host, which owns the devices. That server only listens on localhost, so relay it to Docker's own network, then start the Android server:
+
+```bash
+adb start-server
+socat TCP-LISTEN:5037,bind=172.17.0.1,fork,reuseaddr TCP:127.0.0.1:5037 &
+docker compose --profile android up -d --build
+```
+
+Use your `docker0` address if it is not 172.17.0.1. Do not use `adb -a`: adb has no password, and that would open it to your whole network. If adb reports a version mismatch, install the same adb version on the host as in the container.
 
 ## Development
 

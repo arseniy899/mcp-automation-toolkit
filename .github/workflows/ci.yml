@@ -41,7 +41,7 @@ jobs:
           # Trusts only the stack's own certificate, so nothing may be downloaded in this step.
           SSL_CERT_FILE: deploy/certs/fullchain.pem
         run: |
-          echo "$SMOKE_PASSWORD" | deploy/create-user.sh ci ci@example.com toolkit-admin
-          uv run --no-sync deploy/smoke_test.py https://localhost ci
+          echo "$SMOKE_PASSWORD" | deploy/create-user.sh smoke smoke@example.com toolkit-admin
+          uv run --no-sync deploy/smoke_test.py https://localhost smoke
       - if: failure()
         run: docker compose logs --tail 100

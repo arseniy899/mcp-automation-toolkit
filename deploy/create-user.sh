@@ -8,6 +8,7 @@ cd "$(dirname "$0")/.."
 [[ $# -ge 3 ]] || { sed -n '2,5s/^# //p' "$0" >&2; exit 2; }
 username="$1" email="$2"
 shift 2
+[[ ${#username} -ge 3 ]] || { echo "The username needs at least 3 characters." >&2; exit 2; }
 
 if [[ -t 0 ]]; then read -rsp "Password for $username: " password; echo; else read -r password; fi
 

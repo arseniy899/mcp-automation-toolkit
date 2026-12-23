@@ -34,13 +34,14 @@ jobs:
       - run: deploy/init.sh
       - run: docker compose up -d --build --wait
       - run: docker build --target server-android .
+      - run: uv sync --locked
       - name: Sign in and call every server
         env:
           SMOKE_PASSWORD: only-for-this-ci-run
+          # Trusts only the stack's own certificate, so nothing may be downloaded in this step.
           SSL_CERT_FILE: deploy/certs/fullchain.pem
         run: |
-          uv sync --locked
-          echo "$SMOKE_PASSWORD" | deploy/create-user.sh ci ci@example.com toolkit-admin
-          uv run deploy/smoke_test.py https://localhost ci
+          echo "$SMOKE_PASSWORD" | deploy/create-user.sh smoke smoke@example.com toolkit-admin
+          uv run --no-sync deploy/smoke_test.py https://localhost smoke
       - if: failure()
         run: docker compose logs --tail 100

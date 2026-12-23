@@ -109,10 +109,11 @@ Old backups are not deleted, so clear them out or copy them elsewhere.
 ### Check a deployment
 
 ```bash
-SMOKE_PASSWORD=... uv run deploy/smoke_test.py https://mcp.example.com anna crm
+uv sync
+SMOKE_PASSWORD=... uv run --no-sync deploy/smoke_test.py https://mcp.example.com anna crm
 ```
 
-This signs in like a real MCP client and changes no business data. Add `SSL_CERT_FILE=deploy/certs/fullchain.pem` for a self-signed certificate.
+This signs in like a real MCP client and changes no business data. Add `SSL_CERT_FILE=deploy/certs/fullchain.pem` for a self-signed certificate. Run `uv sync` without it, because that setting would also block the package downloads.
 
 ### Use your own identity provider
 
